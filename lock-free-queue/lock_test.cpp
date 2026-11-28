@@ -49,6 +49,22 @@ struct MoveOnly {
     MoveOnly& operator=(const MoveOnly&) = delete;
 };
 
+// Counts moves: proves try_visit consumes in place.
+struct Tracked {
+    static inline int moves = 0;
+    int value;
+
+    explicit Tracked(int v) noexcept : value(v) {}
+    Tracked(Tracked&& o) noexcept : value(o.value) { ++moves; }
+    Tracked& operator=(Tracked&& o) noexcept {
+        value = o.value;
+        ++moves;
+        return *this;
+    }
+    Tracked(const Tracked&) = delete;
+    Tracked& operator=(const Tracked&) = delete;
+};
+
 // ------------------------------------------------------------------
 // Cases
 // ------------------------------------------------------------------
@@ -178,6 +194,29 @@ void testBlockingPush() {
     CHECK(q.size() <= 4);
 }
 
+void testZeroCopyVisit() {
+    LockFreeQueue3<Tracked, 4> q;
+    Tracked::moves = 0;
+
+    CHECK(q.try_emplace(42));
+    int seen = 0;
+    CHECK(q.try_visit([&](Tracked& t) { seen = t.value; }));
+    CHECK(seen == 42);
+    CHECK(Tracked::moves == 0);
+    CHECK(q.empty());
+
+    // try_visit on empty queue reports false.
+    CHECK(!q.try_visit([&](Tracked&) { seen = -1; }));
+    CHECK(seen == 42);
+
+    // blocking variant.
+    q.try_emplace(7);
+    q.visit([&](Tracked& t) { seen = t.value; });
+    CHECK(seen == 7);
+    CHECK(Tracked::moves == 0);
+    CHECK(q.empty());
+}
+
 void testSpscOrder() {
     constexpr int kItems = 50000;
     LockFreeQueue3<int, 1024> q;
@@ -262,6 +301,7 @@ const TestCase kTests[] = {
     {"full_detection", testFullDetection},
     {"fifo_order", testFifoOrder},
     {"move_only_type", testMoveOnlyType},
+    {"zero_copy_visit", testZeroCopyVisit},
     {"pop_all_to_vector", testPopAllToVector},
     {"pop_all_to_iterator", testPopAllToIterator},
     {"blocking_pop", testBlockingPop},

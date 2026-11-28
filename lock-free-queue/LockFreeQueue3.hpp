@@ -227,6 +227,25 @@ public:
         return std::move(result);
     }
 
+    // Zero-copy: `f` observes the item in place, no move or copy.
+    // Item is destroyed in the cell after `f` returns.
+    template <typename F>
+    bool try_visit(F&& f) {
+        static_assert(std::is_nothrow_destructible_v<T>,
+                      "T destruction must be noexcept");
+
+        return pop_impl(std::forward<F>(f));
+    }
+
+    // Zero-copy blocking variant of try_visit.
+    template <typename F>
+    void visit(F&& f) {
+        int spins = 0;
+        while (!try_visit(std::forward<F>(f))) {
+            backoff(spins);
+        }
+    }
+
     // ---------------- blocking ----------------
 
     template <typename... Args>

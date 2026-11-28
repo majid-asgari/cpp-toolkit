@@ -5,4 +5,5 @@ project(cpp-toolkit
     LANGUAGES CXX
 )
 
+enable_testing()
 add_subdirectory(lock-free-queue)

@@ -29,6 +29,12 @@ add_executable(lock_test
     LockFreeQueue3.hpp
 )
 
+# Benchmark: mutex + condition_variable vs LockFreeQueue3
+add_executable(queue_bench
+    bench_mutex_vs_lockfree.cpp
+    LockFreeQueue3.hpp
+)
+
 enable_testing()
 add_test(NAME lock_test COMMAND lock_test)
 
@@ -41,9 +47,14 @@ target_include_directories(lock_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+target_include_directories(queue_bench PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
 # Compiler features
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
 target_compile_features(lock_test PRIVATE cxx_std_20)
+target_compile_features(queue_bench PRIVATE cxx_std_20)
 
 # Link threads
 target_link_libraries(${PROJECT_NAME} PRIVATE
@@ -54,10 +65,15 @@ target_link_libraries(lock_test PRIVATE
     Threads::Threads
 )
 
+target_link_libraries(queue_bench PRIVATE
+    Threads::Threads
+)
+
 # Compiler warnings
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /W4)
     target_compile_options(lock_test PRIVATE /W4)
+    target_compile_options(queue_bench PRIVATE /W4)
 else()
     target_compile_options(${PROJECT_NAME} PRIVATE
         -Wall
@@ -65,6 +81,11 @@ else()
         -Wpedantic
     )
     target_compile_options(lock_test PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+    target_compile_options(queue_bench PRIVATE
         -Wall
         -Wextra
         -Wpedantic
